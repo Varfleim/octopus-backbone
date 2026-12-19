@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace GBB
 {
-    public class GameSubmodule : MonoBehaviour
+    public abstract class AGameSubmodule : MonoBehaviour
     {
         public int SubmoduleIndex
         {
@@ -20,13 +20,17 @@ namespace GBB
             this.submoduleIndex = submoduleIndex;
         }
 
-        public virtual void Systems_Add(GameStartup startup)
+        public virtual void Aspects_Add(AHierarchyAspect parentAspect)
         {
 
         }
 
-        public T System_New<T>(
-            SystemWeight systemWeight) where T : VFSystem, new()
+        public abstract void Systems_Add(GameStartup startup);
+
+        public abstract void Data_Inject(GameStartup startup);
+
+        protected T System_New<T>(
+            SystemWeight systemWeight) where T : ASystem, new()
         {
             T system = new();
 
@@ -38,18 +42,5 @@ namespace GBB
 
             return system;
         }
-
-        public virtual void Aspects_Add(
-            GameStartup startup,
-            A_Aspect parentAspect)
-        {
-
-        }
-
-        public virtual void Data_Inject(GameStartup startup)
-        {
-
-        }
-
     }
 }

@@ -1,4 +1,6 @@
 
+using System.Collections.Generic;
+
 using UnityEngine;
 
 namespace GBB.Core
@@ -14,5 +16,9 @@ namespace GBB.Core
         }
         [SerializeField]
         private int seed;
+
+        internal Dictionary<string, int> testTypeIndexes = new();
+        [SerializeField]
+        internal DM_SOTemplate_Test[] testTemplateArray;
     }
 }

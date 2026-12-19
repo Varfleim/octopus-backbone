@@ -4,7 +4,7 @@ using Leopotam.EcsProto.QoL;
 
 namespace GBB.Map.Render
 {
-    public class S_Map_Control : VFSystem, IProtoRunSystem
+    public class S_Map_Control : ASystem, IProtoRunSystem
     {
         [DI] A_Map map_A;
         [DI] A_MapRender mapRender_A;

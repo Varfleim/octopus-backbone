@@ -9,12 +9,12 @@ namespace GBB.Map
         public ProtoPool<C_Map> map_P;
 
         public ProtoPool<SR_Map_Creation> map_Creation_SR_P;
-        public ProtoIt map_Creation_SR_I = new ProtoIt(It.Inc<SR_Map_Creation>());
+        public ProtoIt map_Creation_SR_I = new(It.Inc<SR_Map_Creation>());
 
         public ProtoPool<C_ProvinceCore> pC_P;
 
         public ProtoPool<SR_ProvinceCore_Creation> pC_Creation_SR_P;
-        public ProtoIt pC_Creation_SR_I = new ProtoIt(It.Inc<SR_ProvinceCore_Creation>());
+        public ProtoIt pC_Creation_SR_I = new(It.Inc<SR_ProvinceCore_Creation>());
 
         /// <summary>
         /// Публичная функция, поскольку запрашивается из модуля игры

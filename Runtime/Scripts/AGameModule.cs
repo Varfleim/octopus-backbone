@@ -1,17 +1,25 @@
 
 using UnityEngine;
 
-using Leopotam.EcsProto;
-
 namespace GBB
 {
-    public abstract class GameModule : MonoBehaviour
+    public abstract class AGameModule : MonoBehaviour
     {
-        public GameSubmodule[] submodules;
+        public AGameSubmodule[] submodules;
 
-        public A_Aspect mainAspect;
+        protected AHierarchyAspect mainAspect;
 
-        public abstract void Initialization();
+        public abstract AHierarchyAspect MainAspects_InitAndGet();
+
+        public void SubmoduleAspects_AddToMain()
+        {
+            //Для каждого подмодуля
+            for (int a = 0; a < submodules.Length; a++)
+            {
+                //Добавляем аспекты
+                submodules[a].Aspects_Add(mainAspect);
+            }
+        }
 
         public int Submodules_AddSystems(
             GameStartup startup,
@@ -32,18 +40,6 @@ namespace GBB
 
             //Возвращаем увеличенный счётчик
             return submodulesCount;
-        }
-
-        public void Submodules_Aspects_Add(GameStartup startup)
-        {
-            //Для каждого подмодуля
-            for(int a = 0; a < submodules.Length; a++)
-            {
-                //Добавляем аспекты
-                submodules[a].Aspects_Add(
-                    startup,
-                    mainAspect);
-            }
         }
 
         public void Submodules_InjectData(GameStartup startup)

@@ -6,7 +6,7 @@ using Leopotam.EcsProto.QoL;
 
 namespace GBB
 {
-    public abstract class A_Aspect : ProtoAspectInject
+    public abstract class AHierarchyAspect : ProtoAspectInject
     {
         public List<ProtoAspectInject> childrenAspects = new();
 

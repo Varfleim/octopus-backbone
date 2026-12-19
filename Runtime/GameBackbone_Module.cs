@@ -1,11 +1,13 @@
 
 namespace GBB
 {
-    internal class GameBackbone_Module : GameModule
+    internal class GameBackbone_Module : AGameModule
     {
-        public override void Initialization()
+        public override AHierarchyAspect MainAspects_InitAndGet()
         {
             mainAspect = new A_MainGameBackbone();
+
+            return mainAspect;
         }
     }
 }

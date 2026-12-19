@@ -4,7 +4,7 @@ using Leopotam.EcsProto.QoL;
 
 namespace GBB.Map.Render
 {
-    public class S_MapModes_UpdateColors : VFSystem, IProtoRunSystem
+    public class S_MapModes_UpdateColors : ASystem, IProtoRunSystem
     {
         [DI] A_CoreMapMode coreMapMode_A;
 

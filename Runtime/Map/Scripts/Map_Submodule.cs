@@ -1,24 +1,35 @@
 
+using GBB.Scripting;
+
+using System.Net.Http.Headers;
+
 using UnityEngine;
 
 namespace GBB.Map
 {
-    internal class Map_Submodule : GameSubmodule
+    internal sealed class Map_Submodule : AGameSubmodule
     {
         [SerializeField]
         private Map_Data mapData;
+        [SerializeField]
+        private ScriptModule_Map scriptModule_Map;
 
         public override void Systems_Add(GameStartup startup)
         {
             //Добавляем системы инициализации
             #region Init
+            startup.Systems_Add(
+                SystemsGroups.Init,
+                System_New<S_ScriptModule_Add<ScriptModule_Map>>(SystemWeight.StartSystemWeight));
             //Создание карт
-            startup.InitSystems_Add(
-                System_New<S_Map_Creation>(SystemWeight.SystemWeight));
+            startup.Systems_Add(
+                SystemsGroups.Init,
+                System_New<S_Map_Creation>(SystemWeight.PostSystemWeight));
 
             //Создаём основные компоненты провинций
-            startup.InitSystems_Add(
-                System_New<S_ProvinceCore_Creation>(SystemWeight.SystemWeight));
+            startup.Systems_Add(
+                SystemsGroups.Init,
+                System_New<S_ProvinceCore_Creation>(SystemWeight.PostSystemWeight));
             #endregion
 
             //Добавляем покадровые системы
@@ -28,18 +39,19 @@ namespace GBB.Map
             //Добавляем потиковые системы
             #region Tick
             //Создание карт
-            startup.TickSystems_Add(
+            startup.Systems_Add(
+                SystemsGroups.Tick,
                 System_New<S_Map_Creation>(SystemWeight.SystemWeight));
 
             //Создаём основные компоненты провинций
-            startup.TickSystems_Add(
+            startup.Systems_Add(
+                SystemsGroups.Tick,
                 System_New<S_ProvinceCore_Creation>(SystemWeight.SystemWeight));
             #endregion
         }
 
         public override void Aspects_Add(
-            GameStartup startup,
-            A_Aspect parentAspect)
+            AHierarchyAspect parentAspect)
         {
             //Создаём аспекты и присоединяем их к родительскому
             A_Map map_A = new();
@@ -50,6 +62,7 @@ namespace GBB.Map
         {
             //Вводим данные
             startup.Data_Inject(mapData);
+            startup.Data_Inject(scriptModule_Map);
         }
     }
 }

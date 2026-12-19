@@ -23,6 +23,13 @@ namespace GBB
         private const double TICK_TIMER_MAX = 2.0d;
 
         private static GameObject timeTickSystemObject;
+        public static int Tick
+        {
+            get
+            {
+                return tick;
+            }
+        }
         private static int tick;
 
         public static void Create()

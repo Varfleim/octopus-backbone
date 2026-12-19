@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace GBB.Input
 {
-    internal class Input_Submodule : GameSubmodule
+    internal class Input_Submodule : AGameSubmodule
     {
         [SerializeField]
         private Input_Data inputData;
@@ -15,17 +15,21 @@ namespace GBB.Input
             //Добавляем покадровые системы
             #region Frame
             //Обновляем переменные, требуемые для систем ввода - не зависящие от других модулей
-            startup.FrameSystems_Add(
+            startup.Systems_Add(
+                SystemsGroups.Frame,
                 System_New<S_Input_PreUpdate>(SystemWeight.PreSystemWeight));
             //Обрабатываем нажатия клавиш на клавиатуре
-            startup.FrameSystems_Add(
+            startup.Systems_Add(
+                SystemsGroups.Frame,
                 System_New<S_Keyboard_Input>(SystemWeight.PreSystemWeight));
 
             //Обновляем переменные, требуемые для систем ввода - зависящие от других модулей
-            startup.FrameSystems_Add(
+            startup.Systems_Add(
+                SystemsGroups.Frame,
                 System_New<S_Input>(SystemWeight.SystemWeight));
             //Запрашиваем действия по нажатиям клавиш
-            startup.FrameSystems_Add(
+            startup.Systems_Add(
+                SystemsGroups.Frame,
                 System_New<S_ActionRequest>(SystemWeight.SystemWeight));
             #endregion
 
@@ -36,8 +40,7 @@ namespace GBB.Input
         }
 
         public override void Aspects_Add(
-            GameStartup startup,
-            A_Aspect parentAspect)
+            AHierarchyAspect parentAspect)
         {
             //Создаём аспекты и присоединяем их к родительскому
             A_Input input_A = new();

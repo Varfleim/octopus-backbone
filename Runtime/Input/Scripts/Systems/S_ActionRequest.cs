@@ -14,7 +14,7 @@ namespace GBB.Input
         CameraZoomOut
     }
 
-    public class S_ActionRequest : VFSystem, IProtoRunSystem
+    public class S_ActionRequest : ASystem, IProtoRunSystem
     {
         [DI] A_Input input_A;
 

@@ -1,7 +1,7 @@
 
 namespace GBB
 {
-    public class A_Core : A_Aspect
+    internal sealed class A_Core : AHierarchyAspect
     {
 
     }

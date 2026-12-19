@@ -4,7 +4,7 @@ using Leopotam.EcsProto.QoL;
 
 namespace GBB.Input
 {
-    public class S_Input_PreUpdate : VFSystem, IProtoRunSystem
+    public class S_Input_PreUpdate : ASystem, IProtoRunSystem
     {
         [DI] Input_Data input_Data;
 

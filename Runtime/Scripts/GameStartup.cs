@@ -12,96 +12,19 @@ using Leopotam.EcsProto.ConditionalSystems;
 
 namespace GBB
 {
-    public enum SystemWeight
+    public sealed class GameStartup : MonoBehaviour
     {
-        StartSystemWeight = 1,
-        PreSystemWeight = 2,
-        SystemWeight = 3,
-        PostSystemWeight = 4,
-        EndSystemWeight = 5
-    }
-
-    [Serializable]
-    public class VFSystem : IProtoSystem, IComparable<VFSystem>
-    {
-        [SerializeField]
-        internal string fullName;
-        [SerializeField]
-        internal SystemWeight systemWeight;
-
-        [SerializeField]
-        internal GameSubmodule systemSubmodule;
-        [SerializeField]
-        internal int systemSubmoduleIndex;
-
-        protected void Time_Start_Print()
+        public ProtoWorld DefaultWorld
         {
-            Debug.LogWarning(
-                fullName
-                + "\nSystem Start " + DateTime.Now.ToString("hh:mm:ss:fff"));
-        }
-        
-        protected void Time_End_Print()
-        {
-            Debug.LogWarning(
-                fullName
-                + "\nSystem End " + DateTime.Now.ToString("hh:mm:ss:fff"));
-        }
-
-        public int CompareTo(VFSystem other)
-        {
-            if (other == null)
+            get
             {
-                return 1;
-            }
-            else
-            {
-                if (systemWeight > other.systemWeight)
-                {
-                    return 1;
-                }
-                else if (systemWeight < other.systemWeight)
-                {
-                    return -1;
-                }
-                else
-                {
-                    return systemSubmoduleIndex.CompareTo(other.systemSubmoduleIndex);
-                }
+                return world;
             }
         }
-    }
-
-    [Serializable]
-    internal class VFSystem_List
-    {
-        [SerializeField]
-        internal List<VFSystem> systems;
-    }
-
-    public class GameStartup : MonoBehaviour
-    {
         ProtoWorld world;
 
         [SerializeField]
-        VFSystem_List[] initSystemsLists;
-        IProtoSystems initSystems;
-
-        [SerializeField]
-        VFSystem_List[] frameSystemsLists;
-        IProtoSystems frameSystems;
-
-        [SerializeField]
-        VFSystem_List[] renderSystemsLists;
-        IProtoSystems renderSystems;
-
-        [SerializeField]
-        VFSystem_List[] tickSystemsLists;
-        IProtoSystems tickSystems;
-
-        [SerializeField] 
-        VFSystem_List[] tickRenderSystemsLists;
-        IProtoSystems tickRenderSystems;
+        SystemsGroup[] systemsGroups;
 
         A_Core coreAspect;
 
@@ -118,64 +41,30 @@ namespace GBB
         public new Camera camera;
         #endregion
 
-        public GameModule[] modules;
+        public AGameModule[] modules;
 
         void Start()
         {
             //Инициализируем пулы списков
             ListPools_Init();
 
-            //Инициализируем модули
-            for(int a = 0; a < modules.Length; a++)
-            {
-                modules[a].Initialization();
-            }
-
-            //Инициализируем корневой аспект, мир и группы систем
-            coreAspect = new();
-            //Добавляем аспект Ugui
-            coreAspect.childrenAspects.Add(new UnityUguiAspect());
-            //Для каждого модуля добавляем аспекты
-            for (int a = 0; a < modules.Length; a++)
-            {
-                //Добавляем аспекты
-                modules[a].Submodules_Aspects_Add(this);
-                coreAspect.childrenAspects.Add(modules[a].mainAspect);
-            }
-            world = new(coreAspect);
-
-            initSystems = new ProtoSystems(world);
-            initSystems.AddModule(new AutoInjectModule());
-
-            frameSystems = new ProtoSystems(world);
-            frameSystems.AddModule(new AutoInjectModule());
-            frameSystems.AddModule(new UnityModule());
-            frameSystems.AddModule(new UnityUguiModule(default, 100000));
-
-            renderSystems = new ProtoSystems(world);
-            renderSystems.AddModule(new AutoInjectModule());
-
-            tickSystems = new ProtoSystems(world);
-            tickSystems.AddModule(new AutoInjectModule());
-
-            tickRenderSystems = new ProtoSystems(world);
-            tickRenderSystems.AddModule(new AutoInjectModule());
-
-            //Инициализируем данные
-            RuntimeData runtimeData = coreObject.AddComponent(typeof(RuntimeData)) as RuntimeData;
-
             //Инициализируем семена
             UnityEngine.Random.InitState(0);
 
+            //Инициализируем аспекты
+            Aspects_Init();
+
+            //Инициализируем группы систем
+            SystemsGroups_Init();
+
+            systemsGroups[(int)SystemsGroups.Frame].systems.AddModule(new UnityModule());
+            systemsGroups[(int)SystemsGroups.Frame].systems.AddModule(new UnityUguiModule(default, 100000));
+            
+            //Инициализируем данные
+            RuntimeData runtimeData = coreObject.AddComponent(typeof(RuntimeData)) as RuntimeData;
+
             //Создаём счётчик подмодулей
             int submodulesCount = 0;
-
-            //Инициализируем списки систем
-            SystemLists_Init(ref initSystemsLists);
-            SystemLists_Init(ref frameSystemsLists);
-            SystemLists_Init(ref renderSystemsLists);
-            SystemLists_Init(ref tickSystemsLists);
-            SystemLists_Init(ref tickRenderSystemsLists);
 
             //Для каждого модуля добавляем системы
             for (int a = 0; a < modules.Length; a++)
@@ -197,11 +86,10 @@ namespace GBB
             Data_Inject(runtimeData);
 
             //Инициализируем системы
-            initSystems.Init();
-            frameSystems.Init();
-            renderSystems.Init();
-            tickSystems.Init();
-            tickRenderSystems.Init();
+            for (int a = 0; a < systemsGroups.Length; a++)
+            {
+                systemsGroups[a].systems.Init();
+            }
 
             TimeTickSystem.Create();
 
@@ -210,9 +98,9 @@ namespace GBB
                 if (runtimeData.isGameActive == true)
                 {
                     Debug.Log("Tick Start " + DateTime.Now.ToString("hh:mm:ss:fff"));
-                    tickSystems?.Run();
+                    systemsGroups[(int)SystemsGroups.Tick].systems?.Run();
                     Debug.Log("Tick End, Tick Render Start " + DateTime.Now.ToString("hh:mm:ss:fff"));
-                    tickRenderSystems?.Run();
+                    systemsGroups[(int)SystemsGroups.TickRender].systems?.Run();
                     Debug.Log("Tick Render End " + DateTime.Now.ToString("hh:mm:ss:fff"));
                 }
             };
@@ -222,52 +110,25 @@ namespace GBB
         {
             Debug.Log("Frame Start " + DateTime.Now.ToString("hh:mm:ss:fff"));
 
-            frameSystems?.Run();
+            systemsGroups[(int)SystemsGroups.Frame].systems?.Run();
 
             Debug.Log("Frame End, Render Start " + DateTime.Now.ToString("hh:mm:ss:fff"));
 
-            renderSystems?.Run();
+            systemsGroups[(int)SystemsGroups.FrameRender].systems?.Run();
 
             Debug.Log("Render End " + DateTime.Now.ToString("hh:mm:ss:fff"));
         }
 
         void OnDestroy()
         {
-            if (initSystems != null)
+            for (int a = 0; a < systemsGroups.Length; a++)
             {
-                initSystems.Destroy();
-                initSystems = null;
+                systemsGroups[a].systems?.Destroy();
+                systemsGroups[a].systems = null;
             }
 
-            if (frameSystems != null)
-            {
-                frameSystems.Destroy();
-                frameSystems = null;
-            }
-
-            if (renderSystems != null)
-            {
-                renderSystems.Destroy();
-                renderSystems = null;
-            }
-
-            if (tickSystems != null)
-            {
-                tickSystems.Destroy();
-                tickSystems = null;
-            }
-
-            if (tickRenderSystems != null)
-            {
-                tickRenderSystems.Destroy();
-                tickRenderSystems = null;
-            }
-
-            if (world != null)
-            {
-                world.Destroy();
-                world = null;
-            }
+            world?.Destroy();
+            world = null;
         }
 
         void ListPools_Init()
@@ -275,113 +136,122 @@ namespace GBB
 
         }
 
-        void SystemLists_Init(
-            ref VFSystem_List[] systemLists)
+        void Aspects_Init()
         {
-            systemLists = new VFSystem_List[(int)SystemWeight.EndSystemWeight];
-            for(int a = 0; a < systemLists.Length; a++)
+            //Создаём корневой аспект
+            coreAspect = new();
+
+            //Добавляем аспект UGUI
+            coreAspect.childrenAspects.Add(new UnityUguiAspect());
+
+            for(int a = 0; a < modules.Length; a++)
             {
-                systemLists[a] = new();
-                systemLists[a].systems = new();
+                //Инициализируем главный аспект модуля и заносим его в дочерние ядра
+                coreAspect.childrenAspects.Add(modules[a].MainAspects_InitAndGet());
+
+                //Добавляем дочерние аспекты модуля в главный
+                modules[a].SubmoduleAspects_AddToMain();
+            }
+
+            //Создаём основной мир
+            world = new(coreAspect);
+        }
+
+        void SystemsGroups_Init()
+        {
+            SystemsGroups[] groups = new SystemsGroups[]
+            {
+                SystemsGroups.Init,
+                SystemsGroups.Frame,
+                SystemsGroups.FrameRender,
+                SystemsGroups.Tick,
+                SystemsGroups.TickRender
+            };
+            SystemWeight[] weights = new SystemWeight[]
+            {
+                SystemWeight.StartSystemWeight,
+                SystemWeight.PreSystemWeight,
+                SystemWeight.SystemWeight,
+                SystemWeight.PostSystemWeight,
+                SystemWeight.EndSystemWeight
+            };
+
+            //Создаём массив групп систем
+            systemsGroups = new SystemsGroup[groups.Length];
+
+            //Для каждой группы
+            for (int a = 0; a < systemsGroups.Length; a++)
+            {
+                //Создаём группу
+                systemsGroups[a] = new()
+                {
+                    //Создаём массив списков систем
+                    systemsLists = new SystemsList[weights.Length],
+
+                    //Создаём ПротоСистемы
+                    systems = new ProtoSystems(world)
+                };
+
+                //Создаём списки систем
+                for (int b = 0; b < systemsGroups[a].systemsLists.Length; b++)
+                {
+                    systemsGroups[a].systemsLists[b] = new();
+                }
+
+                //Добавляем обязательные модули
+                systemsGroups[a].systems.AddModule(new AutoInjectModule());
             }
         }
 
-        void Systems_Add(
-            IProtoSystems systemsGroup,
-            SystemWeight weight, params IProtoSystem[] systems)
+        void Systems_AddToProto(
+            SystemsGroups systemsGroup,
+            SystemWeight systemWeight, params IProtoSystem[] systemObjects)
         {
-            for (int a = 0; a < systems.Length; a++)
+            for(int a = 0; a < systemObjects.Length; a++)
             {
-                systemsGroup.AddSystem(
-                    systems[a], (int)weight);
+                systemsGroups[(int)systemsGroup].systems.AddSystem(
+                    systemObjects[a], (int)systemWeight);
             }
         }
 
         void Systems_AddToList(
-            VFSystem_List[] systemLists,
-            params VFSystem[] systems)
+            SystemsGroups systemsGroup,
+            SystemWeight systemWeight, params ASystem[] systemObjects)
         {
-            for (int a = 0; a < systems.Length; a++)
+            for(int a = 0; a < systemObjects.Length; a++)
             {
-                systemLists[(int)systems[0].systemWeight - 1].systems.Add(systems[a]);
+                systemObjects[a].systemsGroupIndex = (int)systemsGroup;
+                systemsGroups[(int)systemsGroup].systemsLists[(int)systemWeight - 1].systems.Add(systemObjects[a]);
             }
         }
 
-        public void InitSystems_Add(
-            params VFSystem[] systems)
+        public void Systems_Add(
+            SystemsGroups systemsGroup,
+            params ASystem[] systemObjects)
         {
-            Systems_Add(
-                initSystems,
-                systems[0].systemWeight, systems);
-            Systems_AddToList(initSystemsLists, systems);
+            Systems_AddToProto(
+                systemsGroup,
+                systemObjects[0].systemWeight, systemObjects);
+            Systems_AddToList(
+                systemsGroup,
+                systemObjects[0].systemWeight, systemObjects);
         }
 
-        public void FrameSystems_Add(
-            params VFSystem[] systems)
-        {
-            Systems_Add(
-                frameSystems,
-                systems[0].systemWeight, systems);
-            Systems_AddToList(frameSystemsLists, systems);
-        }
-
-        public void RenderSystems_Add(
-            params VFSystem[] systems)
-        {
-            Systems_Add(
-                renderSystems,
-                systems[0].systemWeight, systems);
-            Systems_AddToList(renderSystemsLists, systems);
-        }
-        public void RenderGroupSystem_Add(
+        public void ConditionalSystems_Add(
+            SystemsGroups systemsGroup,
             IConditionalSystemSolver groupSolver,
-            params VFSystem[] groupSystems)
+            params ASystem[] systemObjects)
         {
-            Systems_Add(
-                renderSystems,
-                groupSystems[0].systemWeight,
+            Systems_AddToProto(
+                systemsGroup,
+                systemObjects[0].systemWeight,
                 new ConditionalSystem(
                     groupSolver,
                     true,
-                    groupSystems));
-            for (int a = 0; a < groupSystems.Length; a++)
-            {
-                Systems_AddToList(renderSystemsLists, groupSystems[a]);
-            }
-        }
-
-        public void TickSystems_Add(
-            params VFSystem[] systems)
-        {
-            Systems_Add(
-                tickSystems,
-                systems[0].systemWeight, systems);
-            Systems_AddToList(tickSystemsLists, systems);
-        }
-
-        public void TickRenderSystems_Add(
-            params VFSystem[] systems)
-        {
-            Systems_Add(
-                tickRenderSystems,
-                systems[0].systemWeight, systems);
-            Systems_AddToList(tickRenderSystemsLists, systems);
-        }
-        public void TickRenderGroupSystem_Add(
-            IConditionalSystemSolver groupSolver,
-            params VFSystem[] groupSystems)
-        {
-            Systems_Add(
-                tickRenderSystems,
-                groupSystems[0].systemWeight,
-                new ConditionalSystem(
-                    groupSolver,
-                    true,
-                    groupSystems));
-            for (int a = 0; a < groupSystems.Length; a++)
-            {
-                Systems_AddToList(tickRenderSystemsLists, groupSystems[a]);
-            }
+                    systemObjects));
+            Systems_AddToList(
+                systemsGroup,
+                systemObjects[0].systemWeight, systemObjects);
         }
 
         public GameObject DataObject_Add()
@@ -398,15 +268,10 @@ namespace GBB
 
         public void Data_Inject(object inject)
         {
-            initSystems.AddService(inject);
-            
-            frameSystems.AddService(inject);
-            
-            renderSystems.AddService(inject);
-            
-            tickSystems.AddService(inject);
-
-            tickRenderSystems.AddService(inject);
+            for(int a = 0; a < systemsGroups.Length; a++)
+            {
+                systemsGroups[a].systems.AddService(inject);
+            }
         }
     }
 }

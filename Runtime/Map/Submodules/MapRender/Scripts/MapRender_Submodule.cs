@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace GBB.Map.Render
 {
-    internal class MapRender_Submodule : GameSubmodule
+    internal class MapRender_Submodule : AGameSubmodule
     {
         [SerializeField]
         private MapRender_Data mapRenderData;
@@ -15,28 +15,33 @@ namespace GBB.Map.Render
             //Добавляем системы инициализации
             #region Init
             //Создание главных компонентов режимов карты
-            startup.InitSystems_Add(
-                System_New<S_MapModes_CreationMain>(SystemWeight.SystemWeight));
+            startup.Systems_Add(
+                SystemsGroups.Init,
+                System_New<S_MapModes_CreationMain>(SystemWeight.PostSystemWeight));
             #endregion
 
             //Добавляем покадровые системы
 
             //Добавляем системы рендеринга
-            #region Render
+            #region FrameRender
             //Управление картами
-            startup.RenderSystems_Add(
+            startup.Systems_Add(
+                SystemsGroups.FrameRender,
                 System_New<S_Map_Control>(SystemWeight.PreSystemWeight));
 
             //Управление режимами карты
-            startup.RenderSystems_Add(
+            startup.Systems_Add(
+                SystemsGroups.FrameRender,
                 System_New<S_MapMode_Control>(SystemWeight.PreSystemWeight));
 
             //Обновление цветов режимов карты
-            startup.RenderSystems_Add(
+            startup.Systems_Add(
+                SystemsGroups.FrameRender,
                 System_New<S_MapModes_UpdateColors>(SystemWeight.SystemWeight));
 
             //Непосредственно рендер карты
-            startup.RenderGroupSystem_Add(
+            startup.ConditionalSystems_Add(
+                SystemsGroups.FrameRender,
                 //Условие работы
                 new MapRender_Solver(),
                 //Изменение параметров рендера карты
@@ -48,8 +53,7 @@ namespace GBB.Map.Render
         }
 
         public override void Aspects_Add(
-            GameStartup startup,
-            A_Aspect parentAspect)
+            AHierarchyAspect parentAspect)
         {
             //Создаём аспекты и присоединяем их к родительскому
             A_MapRender mapRender_A = new();

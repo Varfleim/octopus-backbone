@@ -6,7 +6,7 @@ using Leopotam.EcsProto.QoL;
 
 namespace GBB.Core
 {
-    public class S_Random_Test : VFSystem, IProtoInitSystem
+    public class S_Random_Test : ASystem, IProtoInitSystem
     {
         [DI] Core_Data core_Data;
 
