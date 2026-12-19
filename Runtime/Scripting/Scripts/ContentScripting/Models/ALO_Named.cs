@@ -11,10 +11,6 @@ namespace GBB.Scripting
             LO_Scalar keyScalar) : base()
         {
             this.keyScalar = keyScalar;
-
-            //this.keyScalar.IsStructureValid = ScriptCore.Scalar_CheckValueType(
-            //    ScriptCore.StringStandard,
-            //    keyScalar);
         }
 
         public LO_Scalar KeyScalar

@@ -25,11 +25,12 @@ namespace GBB.Scripting
 
     public enum ContentObjectEntryMode
     {
-        create = 0,
-        replace = 1,
-        inject = 2,
-        replace_or_create = 3,
-        inject_or_create = 4
+        error =0,
+        create = 1,
+        replace = 2,
+        inject = 3,
+        replace_or_create = 4,
+        inject_or_create = 5
     }
 
     public sealed partial class ScriptCore : MonoBehaviour

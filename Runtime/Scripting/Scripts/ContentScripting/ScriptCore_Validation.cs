@@ -37,15 +37,13 @@ namespace GBB.Scripting
         #endregion
 
         #region DataGetter
-        public bool DataGetter_CodedValuesValidation(
+        public bool DataGetter_Validation(
             LO_Scalar dataGetterLO, string prevScopeTypeCode)
         {
             //Получаем цепочку кодов
             Queue<string> dGCodesChain = DataGetterString_GetCodesChain(dataGetterLO.ValueString);
 
-            dataGetterLO.IsCodedValuesValid = DataGetter_CodesChainValidation(prevScopeTypeCode, dGCodesChain);
-
-            return dataGetterLO.IsCodedValuesValid;
+            return DataGetter_CodesChainValidation(prevScopeTypeCode, dGCodesChain);
         }
 
         bool DataGetter_CodesChainValidation(
@@ -102,96 +100,103 @@ namespace GBB.Scripting
             }
         }
 
-        internal Dictionary<string, Dictionary<string, List<LO_Block>>> contentObjectsNotValidated;
-        internal Dictionary<string, Dictionary<string, LO_Block>> contentObjectsValidated = new();
+        internal Dictionary<string, Dictionary<string, List<LO_Block>>> contentObjectsNotCompilated;
+        internal Dictionary<string, Dictionary<string, LO_Block>> contentObjectsCompilated;
+        internal Dictionary<string, Dictionary<string, LO_Block>> contentObjectsValidated;
         [SerializeField]
         internal List<LO_Block> blocks;
 
-        internal void ContentObjects_InitNotValidatedDictionaries()
+        internal void ContentObjects_InitNotCompilatedDictionaries()
         {
-            contentObjectsNotValidated = new();
+            contentObjectsNotCompilated = new();
 
             for (int a = 0; a < contentObjectTypeCodes.Length; a++)
             {
-                contentObjectsNotValidated.Add(
+                contentObjectsNotCompilated.Add(
                     contentObjectTypeCodes[a], new());
             }
         }
         
         internal void ContentObject_AddReaded(
-            string cOTypeCode, LO_Block cOLO)
+            string cOTypeCode, 
+            LO_Block cOLO)
         {
-            if (contentObjectsNotValidated[cOTypeCode].ContainsKey(cOLO.KeyScalar.ValueString) == false)
+            if (contentObjectsNotCompilated[cOTypeCode].ContainsKey(cOLO.KeyScalar.ValueString) == false)
             {
-                contentObjectsNotValidated[cOTypeCode].Add(
+                contentObjectsNotCompilated[cOTypeCode].Add(
                     cOLO.KeyScalar.ValueString,
                     new());
             }
 
-            contentObjectsNotValidated[cOTypeCode][cOLO.KeyScalar.ValueString].Add(cOLO);
+            contentObjectsNotCompilated[cOTypeCode][cOLO.KeyScalar.ValueString].Add(cOLO);
         }
 
-        internal void ContentObjects_InitValidatedDictionaries()
+        internal void ContentObjects_InitValidationDictionaries()
         {
+            contentObjectsCompilated = new();
             contentObjectsValidated = new();
 
             for (int a = 0; a < contentObjectTypeCodes.Length; a++)
             {
+                contentObjectsCompilated.Add(
+                    contentObjectTypeCodes[a], new());
                 contentObjectsValidated.Add(
                     contentObjectTypeCodes[a], new());
             }
         }
 
-        internal void ContentObject_AddValidated(
-            string cOTypeCode, LO_Block cOLO)
+        internal void COLO_Replace(
+            string cOTypeCode,
+            LO_Block baseCOLO, LO_Block replaceCOLO)
         {
-            contentObjectsValidated[cOTypeCode].Add(cOLO.KeyScalar.ValueString, cOLO);
+            modules[contentObjectTypes[cOTypeCode].ParentModuleIndex].COLO_Replace(
+                cOTypeCode,
+                baseCOLO, replaceCOLO);
         }
 
-        internal bool ContentObject_CodedValuesValidation(
-            string cOTypeCode, LO_Block cOLO)
+        internal void COLO_Inject(
+            string cOTypeCode,
+            LO_Block baseCOLO, LO_Block injectCOLO)
         {
-            return modules[contentObjectTypes[cOTypeCode].ParentModuleIndex].ContentObject_CodedValuesValidation(
-                cOTypeCode, cOLO);
+            modules[contentObjectTypes[cOTypeCode].ParentModuleIndex].COLO_Inject(
+                cOTypeCode,
+                baseCOLO, injectCOLO);
+        }
+
+        internal void ContentObject_AddCompilated(
+            string cOTypeCode, 
+            LO_Block cOLO)
+        {
+            contentObjectsCompilated[cOTypeCode].Add(
+                cOLO.KeyScalar.ValueString, cOLO);
+        }
+
+        internal bool COLO_SecondaryValidation(
+            string cOTypeCode,
+            LO_Block cOLO)
+        {
+            return modules[contentObjectTypes[cOTypeCode].ParentModuleIndex].COLO_SecondaryValidation(
+                cOTypeCode,
+                cOLO);
+        }
+
+        internal void ContentObject_AddValidated(
+            string cOTypeCode, 
+            LO_Block cOLO)
+        {
+            contentObjectsValidated[cOTypeCode].Add(
+                cOLO.KeyScalar.ValueString, cOLO);
         }
 
         internal bool ContentObject_IsValidating(
             string cOTypeCode, string cOCode)
         {
-            if (contentObjectsNotValidated.TryGetValue(
-                cOTypeCode, out Dictionary<string, List<LO_Block>> cOTypeDictionary))
-            {
-                return cOTypeDictionary.ContainsKey(cOCode);
-            }
-            else
-            {
-                return false;
-            }
-        }
-
-        internal bool ContentObject_ScriptedValuesValidation(
-            string cOTypeCode, LO_Block cOLO)
-        {
-            return modules[contentObjectTypes[cOTypeCode].ParentModuleIndex].ContentObject_ScriptedValuesValidation(
-                cOTypeCode, cOLO);
-        }
-
-        internal void COLO_Replace(
-            string cOTypeCode, LO_Block baseCOLO, LO_Block replaceCOLO)
-        {
-            modules[contentObjectTypes[cOTypeCode].ParentModuleIndex].COLO_Replace(
-                cOTypeCode, baseCOLO, replaceCOLO);
-        }
-
-        internal void COLO_Inject(
-            string cOTypeCode, LO_Block baseCOLO, LO_Block injectCOLO)
-        {
-            modules[contentObjectTypes[cOTypeCode].ParentModuleIndex].COLO_Inject(
-                cOTypeCode, baseCOLO, injectCOLO);
+            return contentObjectsCompilated[cOTypeCode].ContainsKey(cOCode);
         }
 
         internal bool ContentObject_IsValidated(
-            string cOTypeCode, string cOCode)
+            string cOTypeCode, 
+            string cOCode)
         {
             return contentObjectsValidated[cOTypeCode].ContainsKey(cOCode);
         }
@@ -200,7 +205,6 @@ namespace GBB.Scripting
             LO_Block cOLO)
         {
             blocks.Add(cOLO);
-            blocks[^1].Serialize();
 
             Debug.LogError(
                 blocks[^1].KeyScalar.ValueString

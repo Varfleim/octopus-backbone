@@ -8,7 +8,7 @@ namespace GBB.Scripting
     public sealed class LO_Scalar : ALoadingObject
     {
         public LO_Scalar(
-            string valueString) : base()//valueString)
+            string valueString) : base()
         {
             this.valueString = valueString;
         }

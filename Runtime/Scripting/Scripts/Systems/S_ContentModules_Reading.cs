@@ -14,8 +14,8 @@ namespace GBB.Scripting
 
         public void Init(IProtoSystems systems)
         {
-            //Инициализируем словари не валидированных объектов
-            scriptCore.ContentObjects_InitNotValidatedDictionaries();
+            //Инициализируем словари не компилированных объектов
+            scriptCore.ContentObjects_InitNotCompilatedDictionaries();
 
             ContentModules_Reading();
         }

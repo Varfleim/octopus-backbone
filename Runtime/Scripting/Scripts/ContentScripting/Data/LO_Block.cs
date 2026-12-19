@@ -16,16 +16,9 @@ namespace GBB.Scripting
             blocks = new();
         }
 
-        [SerializeField]
         public List<LO_Scalar> scalars;
-        [SerializeField]
         public List<LO_Assignment> assignments;
-        //public Dictionary<string, LO_Assignment> assignments;
-        //private List<LO_Assignment> serAssignments;
-        [SerializeField]
         public List<LO_Block> blocks;
-        //public Dictionary<string, LO_Block> blocks;
-        //private List<LO_Block> serBlocks;
 
         public bool Assignment_TryGet(
             string assignmentCode, out LO_Assignment assignment)
@@ -79,7 +72,7 @@ namespace GBB.Scripting
         public bool Block_TryGet(
             string blockCode, out LO_Block block)
         {
-            for(int a=0; a < blocks.Count; a++)
+            for (int a = 0; a < blocks.Count; a++)
             {
                 if (blocks[a].KeyScalar.ValueString == blockCode)
                 {
@@ -123,27 +116,6 @@ namespace GBB.Scripting
                     }
                 }
             }
-        }
-        internal void Serialize()
-        {
-            //serScalars = new();
-            //for(int a = 0; a < scalars.Count; a++)
-            //{
-            //    serScalars.Add(scalars[a]);
-            //}
-
-            //serAssignments = new();
-            //foreach (KeyValuePair<string, LO_Assignment> kVP_Assignment in assignments)
-            //{
-            //    serAssignments.Add(kVP_Assignment.Value);
-            //}
-
-            //serBlocks = new();
-            //foreach (KeyValuePair<string, LO_Block> kVP_Block in blocks)
-            //{
-            //    serBlocks.Add(kVP_Block.Value);
-            //    kVP_Block.Value.Serialize();
-            //}
         }
 
         public override string ToString()

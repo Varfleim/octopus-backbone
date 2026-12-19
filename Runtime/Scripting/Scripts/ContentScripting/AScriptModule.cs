@@ -107,136 +107,22 @@ namespace GBB.Scripting
         #endregion
 
         #region Validation
-        protected void Assignment_SkipCodedValues(
-            LO_Block parentBlock,
-            string assignmentCode)
-        {
-            if (parentBlock.Assignment_TryGet(
-                assignmentCode, out LO_Assignment assignment)
-                && assignment.IsStructureValid)
-            {
-                assignment.ValueScalar.IsCodedValuesValid = true;
-                assignment.IsCodedValuesValid = true;
-            }
-        }
-
-        protected void Block_SkipCodedValues(
-            LO_Block parentBlock,
-            string blockCode)
-        {
-            if (parentBlock.Block_TryGet(
-                blockCode, out LO_Block block)
-                && block.IsStructureValid)
-            {
-                for (int a = 0; a < block.scalars.Count; a++)
-                {
-                    block.scalars[a].IsCodedValuesValid = block.scalars[a].IsStructureValid;
-                }
-
-                for (int a = 0; a < block.assignments.Count; a++)
-                {
-                    Assignment_SkipCodedValues(
-                        block,
-                        block.assignments[a].KeyScalar.ValueString);
-                }
-
-                for (int a = 0; a < block.blocks.Count; a++)
-                {
-                    Block_SkipCodedValues(
-                        block,
-                        block.blocks[a].KeyScalar.ValueString);
-                }
-
-                block.IsCodedValuesValid = true;
-            }
-        }
-
-        protected internal static void Assignment_SkipScriptedValues(
-            LO_Block parentBlock,
-            string assignmentCode)
-        {
-            if (parentBlock.Assignment_TryGet(
-                assignmentCode, out LO_Assignment assignment)
-                && assignment.IsScriptedValuesValid == false
-                && assignment.IsCodedValuesValid)
-            {
-                assignment.ValueScalar.IsScriptedValuesValid = true;
-                assignment.IsScriptedValuesValid = true;
-            }
-        }
-
-        protected void Block_SkipScriptedValues(
-            LO_Block parentBlock,
-            string blockCode)
-        {
-            if (parentBlock.Block_TryGet(
-                blockCode, out LO_Block block)
-                && block.IsScriptedValuesValid == false
-                && block.IsCodedValuesValid)
-            {
-                for (int a = 0; a < block.scalars.Count; a++)
-                {
-                    block.scalars[a].IsScriptedValuesValid = block.scalars[a].IsCodedValuesValid;
-                }
-
-                for (int a = 0; a < block.assignments.Count; a++)
-                {
-                    Assignment_SkipScriptedValues(
-                        block,
-                        block.assignments[a].KeyScalar.ValueString);
-                }
-
-                for (int a = 0; a < block.blocks.Count; a++)
-                {
-                    Block_SkipCodedValues(
-                        block,
-                        block.blocks[a].KeyScalar.ValueString);
-                }
-
-                block.IsScriptedValuesValid = true;
-            }
-        }
-
-        protected bool Assignment_CheckContentObjectLink(
+        protected bool Assignment_ContentObjectLinkValidation(
             LO_Block parentBlock,
             string cOTypeCode, string assignmentCode)
         {
-            //Если блок содержит такое присваивание и оно прошло этап кодовых значений
+            //Если блок содержит такое присваивание
             if (parentBlock.Assignment_TryGet(
                 assignmentCode, out LO_Assignment assignment))
             {
-                //Если присваивание уже прошло валидацию
-                if (assignment.IsScriptedValuesValid)
-                {
-                    return true;
-                }
-
-                //Если объект с таким кодом уже валидирован
-                if (core.ContentObject_IsValidated(
-                    cOTypeCode, assignment.ValueScalar.ValueString))
-                {
-                    assignment.ValueScalar.IsScriptedValuesValid = true;
-                    assignment.IsScriptedValuesValid = true;
-
-                    return true;
-                }
-                //Иначе возвращаем, валидируется ли ещё объект
-                else
-                {
-                    if(core.ContentObject_IsValidating(
-                        cOTypeCode, assignment.ValueScalar.ValueString))
-                    {
-                        return true;
-                    }
-                    else
-                    {
-                        parentBlock.Assignment_Remove(assignmentCode);
-
-                        return false;
-                    }
-                }
+                //Возвращаем, прошёл или проходит данный объект валидацию
+                return core.ContentObject_IsValidated(
+                    cOTypeCode,
+                    assignment.ValueScalar.ValueString)
+                    || core.ContentObject_IsValidating(
+                        cOTypeCode,
+                        assignment.ValueScalar.ValueString);
             }
-            //Иначе проверка не требуется
             else
             {
                 return false;
@@ -249,17 +135,10 @@ namespace GBB.Scripting
         {
             //Если целевое присваивание есть
             if(replaceCOLO.Assignment_TryGet(
-                assignmentCode, out LO_Assignment targetAssignment)
-                && targetAssignment.IsScriptedValuesValid)
+                assignmentCode, out LO_Assignment targetAssignment))
             {
-                //Проходим по всем присваиваниям и удаляем целевые
-                for(int a = baseCOLO.assignments.Count - 1; a >= 0; a--)
-                {
-                    if (baseCOLO.assignments[a].KeyScalar.ValueString == assignmentCode)
-                    {
-                        baseCOLO.assignments.RemoveAt(a);
-                    }
-                }
+                //Удаляем целевые
+                baseCOLO.Assignment_Remove(assignmentCode);
 
                 //Добавляем присваивание
                 baseCOLO.assignments.Add(targetAssignment);
@@ -272,17 +151,10 @@ namespace GBB.Scripting
         {
             //Если целевой блок есть
             if(replaceCOLO.Block_TryGet(
-                blockCode, out LO_Block targetBlock)
-                && targetBlock.IsScriptedValuesValid)
+                blockCode, out LO_Block targetBlock))
             {
-                //Проходим по всем блокам и удаляем целевые
-                for(int a = baseCOLO.blocks.Count - 1;a >= 0; a--)
-                {
-                    if (baseCOLO.blocks[a].KeyScalar.ValueString == blockCode)
-                    {
-                        baseCOLO.blocks.RemoveAt(a);
-                    }
-                }
+                //Удаляем целевые
+                baseCOLO.Block_Remove(blockCode);
 
                 //Добавляем блок
                 baseCOLO.blocks.Add(targetBlock);
@@ -295,15 +167,13 @@ namespace GBB.Scripting
         {
             //Если целевое присваивание есть
             if (injectCOLO.Assignment_TryGet(
-                assignmentCode, out LO_Assignment targetAssignment)
-                && targetAssignment.IsScriptedValuesValid)
+                assignmentCode, out LO_Assignment targetAssignment))
             {
-                //Если такое присваивание есть в базовом COLO, возвращаем ошибку
+                //Если такое присваивание есть в базовом блоке, возвращаем ошибку
                 if (baseCOLO.Assignment_TryGet(
-                    assignmentCode, out LO_Assignment baseAssignment)
-                    && baseAssignment.IsScriptedValuesValid)
+                    assignmentCode, out LO_Assignment baseAssignment))
                 {
-                    Debug.LogWarning("Целевое присваивание уже есть, инъекция невозможна!");
+                    Debug.LogWarning($"Целевое присваивание {assignmentCode} уже есть, инъекция невозможна!");
                 }
                 //Иначе добавляем присваивание
                 else
@@ -319,35 +189,32 @@ namespace GBB.Scripting
         {
             //Если целевой блок есть
             if (injectCOLO.Block_TryGet(
-                blockCode, out LO_Block targetBlock)
-                && targetBlock.IsScriptedValuesValid)
+                blockCode, out LO_Block targetBlock))
             {
                 //Если такой блок есть в базовом COLO, добавляем к нему компоненты
                 if (baseCOLO.Block_TryGet(
-                    blockCode, out LO_Block baseBlock)
-                    && baseBlock.IsScriptedValuesValid)
+                    blockCode, out LO_Block baseBlock))
                 {
                     //Для каждого скаляра
                     for (int a = 0; a < targetBlock.scalars.Count; a++)
                     {
-                        if (targetBlock.scalars[a].IsScriptedValuesValid)
-                        {
-                            baseBlock.scalars.Add(targetBlock.scalars[a]);
-                        }
+                        baseBlock.scalars.Add(targetBlock.scalars[a]);
                     }
 
                     //Для каждого присваивания
                     for (int a = 0; a < targetBlock.assignments.Count; a++)
                     {
                         COLO_InjectAssignment(
-                            baseBlock, targetBlock, targetBlock.assignments[a].KeyScalar.ValueString);
+                            baseBlock, targetBlock, 
+                            targetBlock.assignments[a].KeyScalar.ValueString);
                     }
 
                     //Для каждого блока
                     for (int a = 0; a < targetBlock.blocks.Count; a++)
                     {
                         COLO_InjectBlock(
-                            baseBlock, targetBlock, targetBlock.blocks[a].KeyScalar.ValueString);
+                            baseBlock, targetBlock, 
+                            targetBlock.blocks[a].KeyScalar.ValueString);
                     }
                 }
                 //Иначе добавляем блок
@@ -634,26 +501,19 @@ namespace GBB.Scripting
         #endregion
 
         #region Selection
-        protected bool Selection_CodedValuesValidation(
+        protected bool Selection_Validation(
             LO_Block cOLO,
             string selectionCode, out LO_Block selection)
         {
             if(cOLO.Block_TryGet(
                 selectionCode, out selection))
             {
-                if (selection.Assignment_TryGet(
+                //Выборка валидна, если содержит тип выбираемого объекта и тип корректен
+                if(selection.Assignment_TryGet(
                     ScriptCore.assignmentSelectionSelectedObjects, out LO_Assignment selectedObjects))
                 {
-                    //Выбираемые объекты валидны, если существует тип области с таким кодом
-                    selectedObjects.ValueScalar.IsCodedValuesValid
-                        = core.Scope_IsExist(selectedObjects.ValueScalar.ValueString);
-                    selectedObjects.IsCodedValuesValid = selectedObjects.ValueScalar.IsCodedValuesValid;
-
-                    if (selectedObjects.IsCodedValuesValid)
+                    if (core.Scope_IsExist(selectedObjects.ValueScalar.ValueString))
                     {
-                        selection.IsCodedValuesValid = true;
-                        selection.KeyScalar.IsCodedValuesValid = true;
-
                         return true;
                     }
                     else
@@ -669,37 +529,6 @@ namespace GBB.Scripting
 
                     return false;
                 }
-            }
-            else
-            {
-                return false;
-            }
-        }
-
-        protected bool Selection_ScriptedValuesValidation(
-            LO_Block cOLO,
-            string selectionCode, out LO_Block selection)
-        {
-            if(cOLO.Block_TryGet(
-                selectionCode, out selection))
-            {
-                if (selection.IsScriptedValuesValid)
-                {
-                    return true;
-                }
-
-                if(selection.Assignment_TryGet(
-                    ScriptCore.assignmentSelectionSelectedObjects, out LO_Assignment selectedObjects)
-                    && selectedObjects.IsCodedValuesValid)
-                {
-                    selectedObjects.ValueScalar.IsScriptedValuesValid = true;
-                    selectedObjects.IsScriptedValuesValid = true;
-                }
-
-                selection.IsScriptedValuesValid = true;
-                selection.KeyScalar.IsScriptedValuesValid = selection.IsScriptedValuesValid;
-
-                return selection.IsScriptedValuesValid;
             }
             else
             {
@@ -942,18 +771,6 @@ namespace GBB.Scripting
             throw new NotImplementedException(cOTypeCode);
         }
 
-        protected internal virtual bool ContentObject_CodedValuesValidation(
-            string cOTypeCode, LO_Block cOLO)
-        {
-            throw new NotImplementedException(cOTypeCode);
-        }
-
-        protected internal virtual bool ContentObject_ScriptedValuesValidation(
-            string cOTypeCode, LO_Block cOLO)
-        {  
-            throw new NotImplementedException(cOTypeCode);
-        }
-
         protected internal virtual void COLO_Replace(
             string cOTypeCode, LO_Block baseCOLO, LO_Block replaceCOLO)
         {
@@ -966,11 +783,11 @@ namespace GBB.Scripting
             throw new NotImplementedException(cOTypeCode);
         }
 
-        protected bool ContentObject_FinishScriptedValuesValidation(
+        protected internal virtual bool COLO_SecondaryValidation(
+            string cOTypeCode, 
             LO_Block cOLO)
-        {
-            cOLO.IsScriptedValuesValid = true;
-            return true;
+        {  
+            throw new NotImplementedException(cOTypeCode);
         }
 
         protected string ScriptingObject_GetCode(

@@ -1,10 +1,11 @@
 
-using System;
-using System.Collections.Generic;
-using System.Linq;
+using GBB.Scripting;
 
 using Leopotam.EcsProto;
 using Leopotam.EcsProto.QoL;
+
+using System;
+using System.Collections.Generic;
 
 using UnityEngine;
 
@@ -17,89 +18,117 @@ namespace GBB.Scripting
         public void Init(IProtoSystems systems)
         {
             //Инициализируем словари для валидированных объектов
-            scriptCore.ContentObjects_InitValidatedDictionaries();
+            scriptCore.ContentObjects_InitValidationDictionaries();
 
 #if DEBUG
             scriptCore.blocks = new();
 #endif
-
-            //Валидируем структуру
-            ContentObjectTypes_StructureValidation();
-
-            //Валидируем закодированные значения
-            ContentObjectTypes_CodedValuesValidation();
-
-            //Валидируем скриптовые значения
-            ContentObjectTypes_ScriptedValueValidation();
+            //Валидирум COTypes
+            COTypes_Validation();
         }
 
-        #region Structure
-        void ContentObjectTypes_StructureValidation()
+        void COTypes_Validation()
         {
-            //Для каждого типа объектов
-            foreach (KeyValuePair<string, Dictionary<string, List<LO_Block>>> kVP_COTypeDictionary in scriptCore.contentObjectsNotValidated)
+            //Для каждого COType
+            foreach(KeyValuePair<string, Dictionary<string, List<LO_Block>>> kVP_COTypeDictionary in scriptCore.contentObjectsNotCompilated)
             {
                 //Берём стандарт типа объекта
                 SO_Block cOTS = scriptCore.ContentObjectTypeStandard_GetObject(kVP_COTypeDictionary.Key);
 
-                //Для каждого кода объекта
-                foreach (KeyValuePair<string, List<LO_Block>> kVP_COList in kVP_COTypeDictionary.Value)
+                //Для каждого COCode
+                foreach(KeyValuePair<string, List<LO_Block>> kVP_COLOList in kVP_COTypeDictionary.Value)
                 {
-                    //Для каждого объекта в списке
-                    for (int a = kVP_COList.Value.Count - 1; a >= 0; a--)
+                    //Если COLOList проходит первичную валидацию
+                    if(COLOList_PrimaryValidation(
+                        kVP_COTypeDictionary.Key, cOTS,
+                        kVP_COLOList.Value, out LO_Block compilatedCOLO))
                     {
-                        //Валидируем структуру
-                        kVP_COList.Value[a].IsStructureValid = Block_StructureValidation(
-                            cOTS,
-                            kVP_COList.Value[a]);
-                        kVP_COList.Value[a].KeyScalar.IsStructureValid = kVP_COList.Value[a].IsStructureValid;
-
-                        //Если структура невалидна, выкидываем объект
-                        if (kVP_COList.Value[a].IsStructureValid == false)
-                        {
-#if DEBUG
-                            scriptCore.ContentObjectLO_AddRemoved(kVP_COList.Value[a]);
-#endif
-
-                            kVP_COList.Value.RemoveAt(a);
-
-                        }
+                        //Записываем его в словарь скомпилированных
+                        scriptCore.ContentObject_AddCompilated(
+                            kVP_COTypeDictionary.Key, compilatedCOLO);
                     }
                 }
             }
+            scriptCore.contentObjectsNotCompilated = null;
+
+            //Для каждого COType
+            foreach(KeyValuePair<string, Dictionary<string, LO_Block>> kVP_COTypeDictionary in scriptCore.contentObjectsCompilated)
+            {
+                //Для каждого COCode
+                foreach(KeyValuePair<string, LO_Block> kVP_COLO in kVP_COTypeDictionary.Value)
+                {
+                    //Если COLO проходит вторичную валидацию
+                    if(COLO_SecondaryValidation(
+                        kVP_COTypeDictionary.Key,
+                        kVP_COLO.Value))
+                    {
+                        //Записываем его в словарь валидированных
+                        scriptCore.ContentObject_AddValidated(
+                            kVP_COTypeDictionary.Key, kVP_COLO.Value);
+                    }
+                }
+            }
+            scriptCore.contentObjectsCompilated = null;
+        }
+
+        #region Primary
+        bool COLOList_PrimaryValidation(
+            string cOTypeCode, SO_Block cOTS,
+            List<LO_Block> cOLOList, out LO_Block compilatedCOLO)
+        {
+            //Валидируем структуру всех COLO
+            for(int a = cOLOList.Count - 1; a >= 0; a--)
+            {
+                //Если COLO невалиден
+                if (Block_StructureValidation(
+                    cOTS, 
+                    cOLOList[a]) == false)
+                {
+#if DEBUG
+                    scriptCore.ContentObjectLO_AddRemoved(cOLOList[a]);
+#endif
+
+                    cOLOList.RemoveAt(a);
+                }
+            }
+
+            if(cOLOList.Count == 0)
+            {
+                compilatedCOLO = null;
+                return false;
+            }
+
+            //Возвращаем результат компиляции
+            return COLOList_Compilation(
+                cOTypeCode,
+                cOLOList, out compilatedCOLO);
         }
 
         bool Block_StructureValidation(
             SO_Block blockStandard,
             LO_Block blockLO)
         {
-            bool check = true;
+            bool check = false;
 
             //Если должны присутствовать скаляры
             if (blockStandard.IsContainScalars)
             {
                 SO_Scalar scalarStandard = blockStandard.scalars;
 
-                bool scalarCheck = false;
                 for (int a = blockLO.scalars.Count - 1; a >= 0; a--)
                 {
-                    //Структура скаляра верна, если корректен его тип значения
-                    blockLO.scalars[a].IsStructureValid = Scalar_CheckValueType(
-                        scalarStandard,
-                        blockLO.scalars[a]);
-
-                    //Если структура невалидна, удаляем
-                    if (blockLO.scalars[a].IsStructureValid == false)
+                    //Если скаляр невалиден, удаляем его
+                    if(Scalar_CheckValueType(
+                        scalarStandard, 
+                        blockLO.scalars[a]) == false)
                     {
                         blockLO.scalars.RemoveAt(a);
                     }
                     else
                     {
-                        scalarCheck = true;
+                        check = true;
                     }
                 }
-
-                check = check || scalarCheck;
             }
             else
             {
@@ -109,34 +138,26 @@ namespace GBB.Scripting
             //Если должны присутствовать присваивания
             if (blockStandard.IsContainAssignments)
             {
-                bool assignmentCheck = false;
-                for (int a = blockLO.assignments.Count - 1; a >= 0; a--)
+                for(int a = blockLO.assignments.Count - 1; a >= 0; a--)
                 {
                     LO_Assignment assignment = blockLO.assignments[a];
 
-                    //Структура присваивания верна, если его ключ содержится в стандарте и тип значения корректен
+                    //Присваивание валидно, если его ключ содержится в стандарте и тип значения корректен
                     if (blockStandard.assignments.TryGetValue(
-                        assignment.KeyScalar.ValueString, out SO_Assignment assignmentStandard))
-                    {
-                        assignment.KeyScalar.IsStructureValid = true;
-                        assignment.ValueScalar.IsStructureValid = Scalar_CheckValueType(
+                        assignment.KeyScalar.ValueString, out SO_Assignment assignmentStandard) == false
+                        || Scalar_CheckValueType(
                             assignmentStandard.valueScalar,
-                            assignment.ValueScalar);
-
-                        assignment.IsStructureValid = assignment.ValueScalar.IsStructureValid;
-                    }
-
-                    //Если структура невалидна, удаляем
-                    if (assignment.IsStructureValid == false)
+                            assignment.ValueScalar) == false)
                     {
                         blockLO.assignments.RemoveAt(a);
                     }
                     else
                     {
-                        assignmentCheck = true;
+                        check = true;
                     }
                 }
 
+                //Проверяем уникальность
                 foreach (KeyValuePair<string, SO_Assignment> kVP_AssignmentStandard in blockStandard.assignments)
                 {
                     if (kVP_AssignmentStandard.Value.isUnique)
@@ -144,8 +165,6 @@ namespace GBB.Scripting
                         blockLO.Assignment_CheckUnique(kVP_AssignmentStandard.Key);
                     }
                 }
-
-                check = check || assignmentCheck;
             }
             else
             {
@@ -155,32 +174,26 @@ namespace GBB.Scripting
             //Если должны присутствовать блоки
             if (blockStandard.IsContainBlocks)
             {
-                bool blockCheck = false;
-                for (int a = blockLO.blocks.Count - 1; a >= 0; a--)
+                for(int a = blockLO.blocks.Count - 1; a >= 0; a--)
                 {
                     LO_Block block = blockLO.blocks[a];
 
-                    //Структура блока верна, если его ключ содержится в стандарте и верны внутренние объекты
-                    if (blockStandard.blocks.TryGetValue(
-                        block.KeyScalar.ValueString, out SO_Block innerBlockStandard))
-                    {
-                        block.KeyScalar.IsStructureValid = true;
-                        block.IsStructureValid = Block_StructureValidation(
+                    //Блок валиден, если его ключ содержится в стандарте и содержимое проходит валидацию
+                    if(blockStandard.blocks.TryGetValue(
+                        block.KeyScalar.ValueString, out SO_Block innerBlockStandard) == false
+                        || Block_StructureValidation(
                             innerBlockStandard,
-                            block);
-                    }
-
-                    //Если структура невалидна, удаляем
-                    if (block.IsStructureValid == false)
+                            block) == false)
                     {
                         blockLO.blocks.RemoveAt(a);
                     }
                     else
                     {
-                        blockCheck = true;
+                        check = true;
                     }
                 }
 
+                //Проверяем уникальность
                 foreach(KeyValuePair<string, SO_Block> kVP_BlockStandard in blockStandard.blocks)
                 {
                     if (kVP_BlockStandard.Value.isUnique)
@@ -188,8 +201,6 @@ namespace GBB.Scripting
                         blockLO.Block_CheckUnique(kVP_BlockStandard.Key);
                     }
                 }
-
-                check = check || blockCheck;
             }
             else
             {
@@ -222,258 +233,135 @@ namespace GBB.Scripting
                 return false;
             }
         }
-#endregion
 
-        #region CodedValues
-        void ContentObjectTypes_CodedValuesValidation()
+        bool COLOList_Compilation(
+            string cOTypeCode,
+            List<LO_Block> cOLOList, out LO_Block baseCOLO)
         {
-            //Для каждого типа объектов
-            foreach (KeyValuePair<string, Dictionary<string, List<LO_Block>>> kVP_COTypeDictionary in scriptCore.contentObjectsNotValidated)
-            {
-                //Берём стандарт типа объекта
-                SO_Block cOTS = scriptCore.ContentObjectTypeStandard_GetObject(kVP_COTypeDictionary.Key);
+            List<ContentObjectEntryMode> cOLOEntryModeList = new();
 
-                //Для каждого кода объекта
-                foreach (KeyValuePair<string, List<LO_Block>> kVP_COList in kVP_COTypeDictionary.Value)
+            //Кэшируем режимы записи COLO
+            for (int a = cOLOList.Count - 1; a >= 0; a--)
+            {
+                if (COLO_EntryModeValidation(
+                    cOLOList[a], out ContentObjectEntryMode entryMode))
                 {
-                    //Для каждого объекта в списке
-                    for (int a = kVP_COList.Value.Count - 1; a >= 0; a--)
-                    {
-                        //Валидируем кодовые значения
-                        kVP_COList.Value[a].IsCodedValuesValid = ContentObject_DefaultCodedValuesValidation(kVP_COList.Value[a])
-                            && scriptCore.ContentObject_CodedValuesValidation(
-                                kVP_COTypeDictionary.Key, kVP_COList.Value[a]);
-                        kVP_COList.Value[a].KeyScalar.IsCodedValuesValid = kVP_COList.Value[a].IsCodedValuesValid;
-
-                        //Если кодовые значения невалидны, выкидываем объект
-                        if (kVP_COList.Value[a].IsCodedValuesValid == false)
-                        {
-#if DEBUG
-                            scriptCore.ContentObjectLO_AddRemoved(kVP_COList.Value[a]);
-#endif
-
-                            kVP_COList.Value.RemoveAt(a);
-                        }
-                    }
-                }
-            }
-        }
-
-        bool ContentObject_DefaultCodedValuesValidation(
-            LO_Block cOLO)
-        {
-            //Валидируем режим записи
-            if (ContentObjectEntryMode_CodedValuesValidation(cOLO) == false)
-            {
-                return false;
-            }
-
-            return true;
-        }
-
-        bool ContentObjectEntryMode_CodedValuesValidation(
-            LO_Block cOLO)
-        {
-            if (cOLO.Assignment_TryGet(
-                ScriptCore.assignmentContentObjectEntryMode, out LO_Assignment entryMode))
-            {
-                //Тип записи валиден, если существует такой код
-                entryMode.ValueScalar.IsCodedValuesValid = Enum.TryParse(
-                    entryMode.ValueScalar.ValueString, out ContentObjectEntryMode _);
-                entryMode.IsCodedValuesValid = entryMode.ValueScalar.IsCodedValuesValid;
-
-                return true;
-            }
-            else
-            {
-                return false;
-            }
-        }
-        #endregion
-
-        #region ScriptedValues
-        void ContentObjectTypes_ScriptedValueValidation()
-        {
-            //Пока есть объекты на валидацию
-            while (scriptCore.contentObjectsNotValidated.Count > 0)
-            {
-                //Берём коды оставшихся типов объектов
-                string[] remainedCOTypeCodes = scriptCore.contentObjectsNotValidated.Keys.ToArray();
-
-                //Для каждого типа объекта
-                for (int a = remainedCOTypeCodes.Length - 1; a >= 0; a--)
-                {
-                    //Берём словарь типа объектов
-                    Dictionary<string, List<LO_Block>> cOTypeDictionary = scriptCore.contentObjectsNotValidated[remainedCOTypeCodes[a]];
-
-                    //Берём стандарт типа объекта
-                    SO_Block cOTS = scriptCore.ContentObjectTypeStandard_GetObject(remainedCOTypeCodes[a]);
-
-                    //Берём коды оставшихся объектов
-                    string[] remainedCOCodes = cOTypeDictionary.Keys.ToArray();
-
-                    //Для каждого кода объекта
-                    for (int b = remainedCOCodes.Length - 1; b >= 0; b--)
-                    {
-                        //Берём список COLO
-                        List<LO_Block> cOList = cOTypeDictionary[remainedCOCodes[b]];
-
-                        //Если все элементы валидированы
-                        if(COLOList_ScriptedValuesAllValidated(
-                            remainedCOTypeCodes[a], cOList))
-                        {
-                            //Начинаем сборку COLO воедино
-                            if(COLOList_CompileValidated(
-                                remainedCOTypeCodes[a], cOList))
-                            {
-                                cOTypeDictionary.Remove(remainedCOCodes[b]);
-                            }
-                        }
-                        //Иначе, если список пуст, удаляем его
-                        else if(cOList.Count == 0)
-                        {
-                            cOTypeDictionary.Remove(remainedCOCodes[b]);
-                        }
-                    }
-
-                    //Если словарь пуст, удаляем его из словаря
-                    if (cOTypeDictionary.Count == 0)
-                    {
-                        scriptCore.contentObjectsNotValidated.Remove(remainedCOTypeCodes[a]);
-                    }
-                }
-            }
-            scriptCore.contentObjectsNotValidated = null;
-        }
-
-        bool COLOList_ScriptedValuesAllValidated(
-            string cOTypeCode, List<LO_Block> cOList)
-        {
-            bool isAllCOLOValidated = true;
-
-            //Для каждого COLO в списке
-            for(int a = cOList.Count - 1; a >= 0; a--)
-            {
-                //Если COLO валидируется
-                if (ContentObject_DefaultScriptedValuesValidation(cOList[a])
-                    && scriptCore.ContentObject_ScriptedValuesValidation(
-                        cOTypeCode, cOList[a]))
-                {
-                    //Если он не окончательно валидирован, отмечаем, что не все COLO валидированы
-                    isAllCOLOValidated = isAllCOLOValidated && cOList[a].IsScriptedValuesValid;
+                    cOLOEntryModeList.Add(entryMode);
                 }
                 else
                 {
-                    //Удаляем его и идём дальше
-#if DEBUG
-                    scriptCore.ContentObjectLO_AddRemoved(cOList[a]);
-#endif
-
-                    cOList.RemoveAt(a);
+                    cOLOList.RemoveAt(a);
                 }
             }
+            cOLOEntryModeList.Reverse();
 
-            return isAllCOLOValidated && cOList.Count != 0;
-        }
-
-        bool ContentObject_DefaultScriptedValuesValidation(
-            LO_Block cOLO)
-        {
-            //Пропускаем проверку режима записи
-            AScriptModule.Assignment_SkipScriptedValues(
-                cOLO, ScriptCore.assignmentContentObjectEntryMode);
-
-            return true;
-        }
-
-        bool COLOList_CompileValidated(
-            string cOTypeCode, List<LO_Block> cOList)
-        {
-            List<ContentObjectEntryMode> cOEntryModeList = new();
-
-            //Кэшируем режимы записи COLO
-            for (int a = 0; a < cOList.Count; a++)
+            //Отбираем для создания CO с чистым create
+            baseCOLO = null;
+            for (int a = cOLOList.Count - 1; a >= 0; a--)
             {
-                if (cOList[a].Assignment_TryGet(
-                    ScriptCore.assignmentContentObjectEntryMode, out LO_Assignment entryMode))
+                if (cOLOEntryModeList[a] == ContentObjectEntryMode.create)
                 {
-                    cOEntryModeList.Add((ContentObjectEntryMode)Enum.Parse(
-                        typeof(ContentObjectEntryMode),
-                        entryMode.ValueScalar.ValueString));
-                }
-            }
+                    //Если базовый COLO ещё не найден
+                    if (baseCOLO == null)
+                    {
+                        baseCOLO = cOLOList[a];
+                    }
 
-            //Отбираем объект для создания с чистым create
-            LO_Block baseCOLO = null;
-            for (int a = cOList.Count - 1; a >= 0; a--)
-            {
-                if (cOEntryModeList[a] == ContentObjectEntryMode.create)
-                {
-                    baseCOLO = cOList[a];
-
-                    cOList.RemoveAt(a);
-                    cOEntryModeList.RemoveAt(a);
-
-                    break;
+                    cOLOList.RemoveAt(a);
+                    cOLOEntryModeList.RemoveAt(a);
                 }
             }
 
             //Если нет чистого create, ищем or_create
             if (baseCOLO == null)
             {
-                for (int a = cOList.Count - 1; a >= 0; a--)
+                for (int a = cOLOList.Count - 1; a >= 0; a--)
                 {
-                    if (cOEntryModeList[a] == ContentObjectEntryMode.replace_or_create
-                        || cOEntryModeList[a] == ContentObjectEntryMode.inject_or_create)
+                    if (cOLOEntryModeList[a] == ContentObjectEntryMode.replace_or_create
+                        || cOLOEntryModeList[a] == ContentObjectEntryMode.inject_or_create)
                     {
-                        baseCOLO = cOList[a];
+                        baseCOLO = cOLOList[a];
 
-                        cOList.RemoveAt(a);
-                        cOEntryModeList.RemoveAt(a);
+                        cOLOList.RemoveAt(a);
+                        cOLOEntryModeList.RemoveAt(a);
 
                         break;
                     }
                 }
 
                 //Если объект всё равно не найден, выходим
-                if(baseCOLO == null)
+                if (baseCOLO == null)
                 {
                     return false;
                 }
             }
 
             //Применяем все replace
-            for (int a = 0; a < cOList.Count; a++)
+            for (int a = cOLOList.Count - 1; a >= 0; a--)
             {
-                if (cOEntryModeList[a] == ContentObjectEntryMode.replace
-                    || cOEntryModeList[a] == ContentObjectEntryMode.replace_or_create)
+                if (cOLOEntryModeList[a] == ContentObjectEntryMode.replace
+                    || cOLOEntryModeList[a] == ContentObjectEntryMode.replace_or_create)
                 {
                     scriptCore.COLO_Replace(
-                        cOTypeCode, baseCOLO, cOList[a]);
+                        cOTypeCode, baseCOLO, cOLOList[a]);
+
+                    cOLOList.RemoveAt(a);
+                    cOLOEntryModeList.RemoveAt(a);
                 }
             }
 
             //Применяем все inject
-            for (int a = 0; a < cOList.Count; a++)
+            for (int a = cOLOList.Count - 1; a >= 0; a--)
             {
-                if (cOEntryModeList[a] == ContentObjectEntryMode.inject
-                    || cOEntryModeList[a] == ContentObjectEntryMode.inject_or_create)
+                if (cOLOEntryModeList[a] == ContentObjectEntryMode.inject
+                    || cOLOEntryModeList[a] == ContentObjectEntryMode.inject_or_create)
                 {
                     scriptCore.COLO_Inject(
-                        cOTypeCode, baseCOLO, cOList[a]);
+                        cOTypeCode, baseCOLO, cOLOList[a]);
+
+                    cOLOList.RemoveAt(a);
+                    cOLOEntryModeList.RemoveAt(a);
                 }
             }
-            cOList.Clear();
-            cOEntryModeList.Clear();
+
+            if (cOLOList.Count != 0)
+            {
+                Debug.LogError("!");
+            }
 
 #if DEBUG
             scriptCore.ContentObjectLO_AddRemoved(baseCOLO);
 #endif
 
-            scriptCore.ContentObject_AddValidated(
-                cOTypeCode, baseCOLO);
-
             return true;
+        }
+
+        bool COLO_EntryModeValidation(
+            LO_Block cOLO,
+            out ContentObjectEntryMode entryMode)
+        {
+            if (cOLO.Assignment_TryGet(
+                ScriptCore.assignmentContentObjectEntryMode, out LO_Assignment entryModeAssignment))
+            {
+                return Enum.TryParse(
+                    entryModeAssignment.ValueScalar.ValueString, out entryMode);
+            }
+            else
+            {
+                entryMode = ContentObjectEntryMode.error;
+                return false;
+            }
+        }
+        #endregion
+
+        #region Secondary
+        bool COLO_SecondaryValidation(
+            string cOTypeCode,
+            LO_Block cOLO)
+        {
+            return scriptCore.COLO_SecondaryValidation(
+                cOTypeCode,
+                cOLO);
         }
         #endregion
     }

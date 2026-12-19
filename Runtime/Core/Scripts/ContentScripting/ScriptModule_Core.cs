@@ -188,32 +188,18 @@ namespace GBB.Core
             }
         }
 
-        protected override bool ContentObject_CodedValuesValidation(
-            string cOTypeCode, LO_Block cOLO)
+        protected override bool COLO_SecondaryValidation(
+            string cOTypeCode, 
+            LO_Block cOLO)
         {
             switch (cOTypeCode)
             {
                 case cOTypeTest:
                     UnityEngine.Debug.LogWarning("!");
-                    return base.ContentObject_CodedValuesValidation(
+                    return base.COLO_SecondaryValidation(
                         cOTypeCode, cOLO);
                 default:
-                    return base.ContentObject_CodedValuesValidation(
-                        cOTypeCode, cOLO);
-            }
-        }
-
-        protected override bool ContentObject_ScriptedValuesValidation(
-            string cOTypeCode, LO_Block cOLO)
-        {
-            switch (cOTypeCode)
-            {
-                case cOTypeTest:
-                    UnityEngine.Debug.LogWarning("!");
-                    return base.ContentObject_ScriptedValuesValidation(
-                        cOTypeCode, cOLO);
-                default:
-                    return base.ContentObject_ScriptedValuesValidation(
+                    return base.COLO_SecondaryValidation(
                         cOTypeCode, cOLO);
             }
         }
